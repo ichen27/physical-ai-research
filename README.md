@@ -408,9 +408,9 @@ python3 -m venv .venv && . .venv/bin/activate
 bash ci/run.sh                      # installs the test requirements and runs all the checks
 ```
 
-To control the simulated arm in your browser, run `python scripts/omx_console.py` and open [the local console](http://127.0.0.1:8963). It needs OpenGL for the three camera views. You can steer the arm yourself, click a target for the teacher, or let the student use its wrist camera. [Controls and scoring](docs/MANUAL.md#browser-controls-for-the-simulator)
+Run `python scripts/omx_console.py` and open [the local console](http://127.0.0.1:8963) to pick up a ball using only the simulated wrist camera. Each click moves the arm one step. MuJoCo needs OpenGL. The [manual](docs/MANUAL.md#browser-controls-for-the-simulator) covers scoring and a separate local lab with diagnostic views and trained policies.
 
-![The simulated arm after a manual pickup, with overhead and wrist views beside the controls](docs/media/simulator-console.png)
+![The wrist camera at the start of a manual pickup, beside the arm controls](docs/media/wrist-console.png)
 
 Watch the teacher pick up a ball in MuJoCo and score it over 200 attempts:
 

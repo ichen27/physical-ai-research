@@ -12,6 +12,23 @@ Known limitations:
 
 With Python 3.11 or later, install `python -m pip install -r requirements-dev.txt`, run `python scripts/omx_console.py` from the repository root and open [the console](http://127.0.0.1:8963). MuJoCo needs an OpenGL context. This program only creates a simulated arm. It never opens a serial port or a physical camera.
 
+### Wrist camera only
+
+The default server builds a single camera on the simulated wrist. The browser receives a JPEG from that camera, a revision number, busy and rejection flags and a result only once the trial ends. No other images, joint readings, ball or gripper positions, contact flags, scene identifiers or previous attempts reach the operator. The server rejects policy commands and lab requests. The operator can use the page through the normal mouse controls. Limit any desktop automation to this tab yourself. The application cannot restrict the rest of a computer.
+
+1. Start with the orange ball visible. **New position** randomizes its placement within the initial view. **Reset** retries the current placement. Both return the arm to the same starting pose.
+2. Choose a step size and move once. **Forward** moves away from the base (+X), **Left** moves toward +Y and **Up** raises the gripper (+Z). These directions stay fixed as the wrist turns. **Joints** rotates one joint at a time. Wait for **Ready** after each click.
+3. Use **Open** and **Close** to operate the gripper. The open fingers can be outside the camera's field of view. **Stop** interrupts a movement. **End trial** gives up the current attempt.
+4. The simulator scores **Lifted** when the ball centre stays above 50 mm with finger contact for half a simulated second. Otherwise the attempt expires after 15 simulated seconds. Time advances during steps and settling. Looking at a still frame takes no simulated time. The result says nothing about long-term retention.
+
+See the [initial wrist view](media/wrist-console.png) and [a completed lift](media/wrist-lift.png) from the same manual browser trial. This verifies that a lift is possible. A desktop agent's performance needs its own trials.
+
+The server binds to IPv4 loopback only. The default port is 8963. Set `PORT` to change it. An authenticating HTTPS reverse proxy that preserves Host can be enabled with `CONSOLE_HOST` set to the bare hostname. Only use this behind a trusted sign-in gateway. The app itself has no login. The server reports readiness at `/health` after rendering its first frame.
+
+### Separate local lab
+
+For diagnostics only, run `python scripts/omx_console.py --lab` locally without `CONSOLE_HOST`. The lab has [three views and extra readings](media/simulator-console.png). Start it separately from a wrist-only evaluation. It cannot be selected in the default page, by query string or by resetting a trial.
+
 - **Manual** moves the point between the claws. In the overhead view, right is +X and forward is +Y. Up raises the gripper. Choose the step size, click once, then wait for **Waiting** before the next click. **Joints** turns one joint at a time. The angle next to **Gripper** is the measured finger angle. Closing on the ball should leave a gap.
 - **Assisted** takes a click on the overhead image. The console projects the click onto a plane one ball radius above the desk. The trained teacher uses this estimate, which can be wrong. Click **Run assisted pickup**.
 - **Trained** runs the mask-only student from rendered wrist images and joint readings. The initial guess comes from the student's first look. It gets no true ball coordinates. An uncertain first look can end the trial before the arm moves.
@@ -19,8 +36,6 @@ With Python 3.11 or later, install `python -m pip install -r requirements-dev.tx
 The scene arrows select six fixed starts. Select a smaller view to enlarge it. Switching modes or scenes and resetting discards the current attempt. Stop interrupts a running command. End trial records a manual miss. Time advances only during movement and settling, up to 15 simulated seconds. A lift ends the trial when the ball centre is above 50 mm and a finger remains in contact for 15 consecutive control steps. The console measures an initial lift. The longer experiments elsewhere in this repository also test retention and final position.
 
 The server keeps one shared scene and up to 30 finished trials in memory. Download the trial log before restarting to keep the actions and outcomes. For comparisons, record the operator separately and include misses and stops. A scripted test of Manual is no evidence about a human or desktop agent's performance.
-
-The server binds to IPv4 loopback only. The default port is 8963. Set `PORT` to change it. An authenticating HTTPS reverse proxy that preserves Host can be enabled with `CONSOLE_HOST` set to the bare hostname. Only use this behind a trusted sign-in gateway. The app itself has no login. The server reports readiness at `/health` after rendering its first frame.
 
 ## Layout
 
