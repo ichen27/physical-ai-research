@@ -78,7 +78,7 @@ class ConsoleTests(unittest.TestCase):
             def wrist(self):
                 raise AssertionError("Manual mode must not call the model")
 
-        c = Console(self.sim, NoGraphics())
+        c = Console(self.sim, NoGraphics(), lab=True)
         rev = json.loads(c.snapshot)["rev"]
         cmd = dict(op="move", axis=0, step=5)
         self.assertFalse(c.submit(rev-1, cmd))

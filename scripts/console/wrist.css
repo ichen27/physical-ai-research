@@ -1,0 +1,39 @@
+.feed {overflow:hidden;background:white;border:1px solid var(--rule);border-radius:15px;box-shadow:0 2px 6px #202a3505}
+.feed figure {border-radius:0}
+.feed figure::after {border:0}
+.caption {padding:16px 20px;gap:9px}
+.caption h2 {font-size:16px;letter-spacing:-.25px}
+.caption svg {color:var(--muted)}
+#connection {margin-right:0}
+#new {background:#26303d;color:white;border-color:#26303d}
+#new:hover:enabled {background:#384659}
+#axes .axis {grid-template-columns:.8fr 1fr 1fr}
+#axes.joints .axis {grid-template-columns:1.55fr 1fr 1fr}
+#axes .axis>span {margin:0}
+#steps {margin:10px 0 19px}
+.increments button {height:36px}
+.segments {margin:16px 0 18px}
+.segments button {height:34px}
+.actions {border-top:1px solid var(--rule);padding-top:16px}
+.panel {padding:20px}
+#status[data-state=success] {background:#187856;color:white}
+@media (min-width:821px) and (max-height:830px) {
+  .wrap {width:min(94%,1192px,calc(145vh + 100px))}
+  .panel {padding:15px 17px}
+  .caption {padding:12px 16px}
+  .segments {margin:11px 0 14px}
+  .segments button,#steps button {height:31px}
+  #steps {margin:8px 0 14px}
+  .actions {padding-top:12px}
+}
+@media (max-width:820px){
+  .intro {gap:8px}
+  .intro .spacer {display:none}
+  .intro button {height:34px;font-size:13px}
+  .feed .caption {padding:10px 14px}
+  .panel {padding:14px}
+  .panel h2 {display:none}
+  .segments {margin:0 0 10px}
+  #steps {margin:6px 0 12px}
+  .feed {position:sticky;top:0;z-index:1}
+}

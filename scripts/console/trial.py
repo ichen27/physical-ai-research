@@ -38,11 +38,12 @@ def above_desk(u: float, v: float) -> tuple[float, float]:
     return OVERHEAD[0] + (u - 0.5) * scale * ASPECT, OVERHEAD[1] + (0.5 - v) * scale
 
 
-def studio(spec):
+def studio(spec, *, overhead=True):
     """A non-reflective work surface and a fixed camera, with +X right and +Y up."""
     import mujoco
 
-    spec.worldbody.add_camera(name="overhead", pos=OVERHEAD, fovy=FOV)
+    if overhead:
+        spec.worldbody.add_camera(name="overhead", pos=OVERHEAD, fovy=FOV)
     spec.add_texture(name="grid", type=mujoco.mjtTexture.mjTEXTURE_2D,
                      builtin=mujoco.mjtBuiltin.mjBUILTIN_FLAT, width=128, height=128, rgb1=[.76, .79, .81])
     mat = spec.add_material(name="bench", texrepeat=[20, 20], texuniform=True, specular=0)
@@ -63,11 +64,11 @@ def studio(spec):
     light.specular = [.15, .15, .15]
 
 
-def make_sim() -> MujocoArm:
+def make_sim(*, wrist_only=False) -> MujocoArm:
     import json
 
     camera = WristCamera(**json.loads(DRIVER.with_suffix(".json").read_text())["student_training"]["nominal_camera"])
-    model = build_model(wrist_camera=camera.resized(640, 360), extras=studio)
+    model = build_model(wrist_camera=camera.resized(640, 360), extras=lambda spec: studio(spec, overhead=not wrist_only))
     grid = model.tex_data.reshape(128, 128, 3)
     grid[::64, :] = grid[:, ::64] = [174, 183, 190]
     grid[0:2, :] = grid[:, 0:2] = [158, 169, 177]
@@ -108,11 +109,11 @@ class Trial:
         self.ball_geom = sim.model.geom("ball").id
         self.reset(0, "manual")
 
-    def reset(self, case, mode):
+    def reset(self, case, mode, *, ball=None):
         if type(case) is not int or not 0 <= case < len(CASES) or mode not in MODES:
             raise ValueError("Unknown case or controller.")
         self.case, self.mode = case, mode
-        self.sim.reset(CASES[case])
+        self.sim.reset(CASES[case] if ball is None else ball)
         self.targets = list(pickup.START_POSE)
         self.open = True
         self.ticks = self.streak = 0
@@ -206,7 +207,7 @@ class Trial:
         if self.status not in ("Ready", "Waiting"):
             raise ValueError("Reset to start a new trial.")
         try:
-            if action.get("op") == "finish" and self.status == "Waiting":
+            if action.get("op") == "finish" and self.mode == "manual":
                 self.commands.append(action)
                 self.status = "Miss"
             elif self.mode == "manual":

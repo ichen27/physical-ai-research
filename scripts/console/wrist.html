@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Understudy · Wrist camera simulator</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/wrist.css">
+  <script src="/wrist.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="wrap line">
+    <svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+      <rect width="36" height="36" rx="10" fill="#fc6126"/>
+      <g fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 27h14m-8-4-3-9m6-3 9 2m1 1 1 4m-2 5-2-3 4-2 4 2-2 3"/>
+        <circle cx="11" cy="11" r="3.5"/><path d="M8 27a5 5 0 0 1 10 0"/>
+      </g>
+    </svg>
+    <strong>Understudy</strong><span class="sub">ROBOTIS OMX</span>
+    <span class="spacer"></span>
+    <span class="live" id="connection">Connecting</span>
+  </div>
+</header>
+<main class="wrap">
+  <section class="intro line">
+    <div><h1>Pick up the ball</h1><p>Lift the orange ball above 50 mm and hold it for half a second.</p></div>
+    <span class="spacer"></span>
+    <button id="reset" data-idle disabled><svg viewBox="0 0 24 24"><path d="M3 5v5h5 M3 10a9 9 0 1 1 1 7"/></svg>Reset</button>
+    <button id="new" data-idle disabled>New position</button>
+  </section>
+  <div class="layout">
+    <section class="feed">
+      <figure class="primary"><img id="wrist" alt="View from the simulated OMX wrist camera"></figure>
+      <div class="line caption">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4"/>
+        </svg>
+        <h2>Wrist camera</h2><span class="spacer"></span><span id="status" role="status">Connecting</span>
+      </div>
+    </section>
+    <section class="panel" aria-label="Manual arm controls">
+      <div class="line"><h2>Arm controls</h2></div>
+      <div class="segments"><button id="move" aria-pressed="true">Move</button><button id="joint" aria-pressed="false">Joints</button></div>
+      <h3>Step size</h3>
+      <div id="steps" class="line increments"></div>
+      <div id="axes"></div>
+      <h3 class="group">Gripper</h3>
+      <div class="grips">
+        <button id="open" data-control disabled><svg viewBox="0 0 24 24"><path d="M10 5H5v14h5M14 5h5v14h-5M8 12h8M11 9l-3 3 3 3M13 9l3 3-3 3"/></svg>Open</button>
+        <button id="close" data-control disabled><svg viewBox="0 0 24 24"><path d="M10 5H7v14h3M14 5h3v14h-3M1 12h4l-2-2 2 2-2 2M23 12h-4l2-2-2 2 2 2"/></svg>Close</button>
+      </div>
+      <div class="results">
+        <div class="line actions">
+          <button id="finish" data-control disabled>End trial</button>
+          <button id="stop" disabled><svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="1" fill="currentColor" stroke="none"/></svg>Stop</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <footer class="line"><span id="hint">One click moves one step. Wait for the next image before moving again.</span><span class="spacer"></span><span>MuJoCo &nbsp; / &nbsp; 30 Hz</span></footer>
+</main>
+<div id="alert" role="alert" hidden></div>
+</body>
+</html>
