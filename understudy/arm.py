@@ -55,6 +55,12 @@ class Joint:
         return self.drive_damping + self.passive_damping
 
 
+# Nominal OMX-F mechanical travel, in joint order followed by the driven finger.
+# https://docs.robotis.com/docs/systems/omx/specifications/hardware/
+# Used only for manual simulation. Actual servo settings and cable travel vary.
+OMX_F_DEGREES = ((-270, 360), (-120, 90), (-120, 90), (-100, 100), (-270, 270), (0, 100))
+OMX_F_RADIANS = tuple((math.radians(lo), math.radians(hi)) for lo, hi in OMX_F_DEGREES)
+
 # Limits are deliberately narrower than the vendor servo limits
 # (ID 12: 830-3129 ticks, ID 13: 1024-3140 ticks, others unlimited) so a policy
 # cannot command the arm into its own base or the table edge of travel.

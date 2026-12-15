@@ -52,3 +52,23 @@ input[type=range] {width:100%;margin:0;accent-color:var(--accent);cursor:pointer
  .settings {padding:12px}
 }
 @media(max-width:560px){.layout aside {display:block}aside figure.primary {margin:0}.handoff {flex-wrap:wrap}.handoff button {width:100%}.angles>button {padding:0 7px;width:28px}}
+#heightReadout {position:absolute;right:14px;top:14px;border-radius:6px;color:white;background:#141c28c9;font-size:12px;line-height:24px;padding:0 10px;font-variant-numeric:tabular-nums;pointer-events:none}
+#mode {margin:0 0 9px}
+#mode button {height:30px}
+.poses {margin-top:12px;padding:12px 17px;gap:7px}
+.poses button {font-size:13px;height:34px}
+.poses button[aria-pressed=true] {background:#fff1e9;border-color:#ff9365;color:#bd400f}
+.setting {height:36px;grid-template-columns:83px 1fr 66px}
+.setting output {padding:5px 2px}
+#note {font-size:12px;line-height:1.35;margin:7px 0;color:#556373}
+#note[data-warning=true] {color:#a44113}
+.handoff {margin-top:12px}
+@media(min-width:821px) and (max-height:830px){
+  .wrap {width:min(94%,calc(137vh - 8px),1192px)}
+  .intro {margin:10px 0}
+  .setting {height:33px}
+  .angles {padding:6px 14px}
+  .poses {padding:10px 14px}
+  .handoff {padding:12px 14px}
+}
+@media(max-width:820px){.poses {margin-top:0;flex-wrap:wrap}.poses button {padding:0 9px}.poses h2,.poses .spacer {display:none}.poses button {flex:1;white-space:nowrap}}

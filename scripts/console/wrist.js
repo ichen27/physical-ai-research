@@ -1,7 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const moves = [["Reach", "Back", "Forward"], ["Side", "Right", "Left"], ["Height", "Down", "Up"]];
-const joints = ["Base", "Shoulder", "Elbow", "Wrist bend", "Wrist roll"];
+const joints = ["Base", "Shoulder", "Elbow", "Wrist bend", "Wrist roll", "Finger opening"];
 const steps = {move: 10, joint: 3};
 let mode = "move", state, pending, alertTimer;
 

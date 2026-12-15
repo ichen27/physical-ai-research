@@ -154,15 +154,18 @@ class MujocoArm:
         self._since_arrival = _SETTLED_S
         self.after_step = None  # optional callback, called after each control step
 
-    def reset(self, ball_xy: Sequence[float], *, pose: Sequence[float] = pickup.START_POSE) -> None:
+    reset_limits = tuple((joint.lower, joint.upper) for joint in arm.ARM_JOINTS) + (arm.GRIPPER_LIMITS[arm.GRIPPER_JOINT_NAMES[0]],)
+
+    def reset(self, ball_xy: Sequence[float], *, pose: Sequence[float] = pickup.START_POSE,
+              opening: float = pickup.GRIPPER_OPEN_RAD) -> None:
         """Set both the joint positions and the delayed servo targets to the same starting pose."""
-        if len(pose) != len(arm.ARM_JOINTS) or any(not j.lower <= q <= j.upper for j, q in zip(arm.ARM_JOINTS, pose)):
+        start = [*pose, opening]
+        if len(start) != len(self.reset_limits) or any(not lo <= q <= hi for q, (lo, hi) in zip(start, self.reset_limits)):
             raise ValueError("Starting pose outside joint limits.")
-        start = [*pose, pickup.GRIPPER_OPEN_RAD]
         mujoco.mj_resetData(self.model, self.data)
         for address, angle in zip(self._qpos, start):
             self.data.qpos[address] = angle
-        self.data.qpos[self._second_finger] = -pickup.GRIPPER_OPEN_RAD
+        self.data.qpos[self._second_finger] = -opening
         self.data.qpos[self._ball_qpos : self._ball_qpos + 3] = [ball_xy[0], ball_xy[1], pickup.BALL_RADIUS_M]
         self.data.qpos[self._ball_qpos + 3 : self._ball_qpos + 7] = [1, 0, 0, 0]
         for index, angle in zip(self._ctrl, start):
@@ -203,6 +206,9 @@ class MujocoArm:
             raise ValueError("six goal positions are needed")
         c = self.calibration
         targets = c.to_rad(ticks[:5]) + [c.finger_to_rad(ticks[5])]
+        self._queue_targets(targets)
+
+    def _queue_targets(self, targets: list[float]) -> None:
         self._sent.insert(0, (targets, 0.0))
 
     def move_slowly(self, ticks: Sequence[int], seconds: float) -> None:

@@ -111,6 +111,15 @@ class Chain:
         if moving != ARM_JOINT_NAMES:
             raise ValueError(f"URDF chain joints {moving} do not match the arm description {ARM_JOINT_NAMES}")
 
+    def neutral_origins(self) -> dict[str, tuple[float, float, float]]:
+        """URDF joint centres in the base frame with all joint angles at zero."""
+        pose = _identity()
+        positions = {}
+        for joint in self._joints:
+            pose = _matmul(pose, joint.origin)
+            positions[joint.name] = (pose[0][3], pose[1][3], pose[2][3])
+        return positions
+
     def tip_position(self, angles: list[float] | tuple[float, ...]) -> tuple[float, float, float]:
         """Gripper-tip position in the arm base frame, in metres."""
         pose = self.tip_transform(angles)
