@@ -109,12 +109,12 @@ class Trial:
         self.ball_geom = sim.model.geom("ball").id
         self.reset(0, "manual")
 
-    def reset(self, case, mode, *, ball=None):
+    def reset(self, case, mode, *, ball=None, pose=pickup.START_POSE):
         if type(case) is not int or not 0 <= case < len(CASES) or mode not in MODES:
             raise ValueError("Unknown case or controller.")
         self.case, self.mode = case, mode
-        self.sim.reset(CASES[case] if ball is None else ball)
-        self.targets = list(pickup.START_POSE)
+        self.sim.reset(CASES[case] if ball is None else ball, pose=pose)
+        self.targets = list(pose)
         self.open = True
         self.ticks = self.streak = 0
         self.status = "Ready"

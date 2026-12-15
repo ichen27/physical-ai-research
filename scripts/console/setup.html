@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Understudy · Position setup</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/setup.css">
+  <script src="/setup.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="wrap line">
+    <svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+      <rect width="36" height="36" rx="10" fill="#fc6126"/>
+      <g fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 27h14m-8-4-3-9m6-3 9 2m1 1 1 4m-2 5-2-3 4-2 4 2-2 3"/>
+        <circle cx="11" cy="11" r="3.5"/><path d="M8 27a5 5 0 0 1 10 0"/>
+      </g>
+    </svg>
+    <strong>Understudy</strong><span class="sub">ROBOTIS OMX</span>
+    <span class="spacer"></span>
+    <span class="live ok">Simulation setup</span>
+  </div>
+</header>
+<main class="wrap">
+  <section class="intro line">
+    <div><h1>Set the starting position</h1><p>Arrange the scene, then switch to the wrist camera for control.</p></div>
+    <span class="spacer"></span>
+    <button id="reset" class="minor"><svg viewBox="0 0 24 24"><path d="M3 5v5h5 M3 10a9 9 0 1 1 1 7"/></svg>Restore defaults</button>
+  </section>
+  <div class="layout">
+    <section class="workspace">
+      <div class="card">
+        <figure class="primary" id="orbit">
+          <img draggable="false" id="overview" alt="Third-person preview of the starting pose and ball">
+          <figcaption>Third person</figcaption>
+        </figure>
+        <div class="line angles">
+          <div class="segments">
+            <button id="perspective" aria-pressed="true">Perspective</button>
+            <button id="sideView">Side</button>
+            <button id="top">Top</button>
+          </div>
+          <span class="spacer"></span>
+          <span class="drag">Drag to orbit</span>
+          <button id="rotateLeft" aria-label="Orbit left">←</button>
+          <button id="rotateRight" aria-label="Orbit right">→</button>
+        </div>
+      </div>
+      <div class="card handoff line">
+        <div><h2>Wrist-only trial</h2><p id="message" role="status">Preparing your preview…</p></div>
+        <span class="spacer"></span>
+        <button id="start" disabled>Start trial <svg viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+      </div>
+    </section>
+    <aside class="card">
+      <figure class="primary">
+        <img id="wrist" alt="First frame the operator will see">
+        <figcaption>Wrist preview</figcaption>
+      </figure>
+      <div class="settings">
+        <h2>Gripper</h2>
+        <div id="arm"></div>
+        <div class="line ball-heading"><h2>Ball</h2><span class="spacer"></span><button class="minor" id="random">Randomize</button></div>
+        <div id="ball"></div>
+      </div>
+    </aside>
+  </div>
+</main>
+</body>
+</html>

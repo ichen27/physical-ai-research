@@ -408,7 +408,7 @@ python3 -m venv .venv && . .venv/bin/activate
 bash ci/run.sh                      # installs the test requirements and runs all the checks
 ```
 
-Run `python scripts/omx_console.py` and open [the local console](http://127.0.0.1:8963) to pick up a ball using only the simulated wrist camera. Each click moves the arm one step. MuJoCo needs OpenGL. The [manual](docs/MANUAL.md#browser-controls-for-the-simulator) covers scoring and a separate local lab with diagnostic views and trained policies.
+Run `python scripts/omx_console.py` and open [the local console](http://127.0.0.1:8963) to pick up a ball using only the simulated wrist camera. Each click moves the arm one step. MuJoCo needs OpenGL. The optional [third-person setup page](docs/MANUAL.md#third-person-setup-before-a-trial) lets you position the gripper and ball before handing the trial to the wrist-only controls. The [manual](docs/MANUAL.md#browser-controls-for-the-simulator) also covers scoring and a separate local lab with diagnostic views and trained policies.
 
 ![The wrist camera at the start of a manual pickup, beside the arm controls](docs/media/wrist-console.png)
 

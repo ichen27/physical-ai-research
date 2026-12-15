@@ -12,6 +12,9 @@ import sys
 import threading
 import time
 import traceback
+from concurrent.futures import Future
+from contextlib import ExitStack
+from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -19,7 +22,8 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
 
-from understudy import arm
+from understudy import arm, pickup
+from scripts.console.setup import Layout, SetupView
 from scripts.console.trial import BUDGET, CASES, Interrupted, Trial, grasp, make_sim
 from scripts.console.views import Views, WristView, jpeg
 
@@ -43,10 +47,18 @@ def valid(cmd, *, lab=False):
     return fields == schema[cmd["op"]] or (lab and cmd["op"] == "run" and fields == {"u", "v"})
 
 
+@dataclass
+class SetupRequest:
+    layout: Layout
+    start: bool
+    result: Future = field(default_factory=Future)
+
+
 class Console:
     """Only the main thread touches MuJoCo or OpenGL. Readers share immutable snapshots."""
 
-    def __init__(self, sim, views, *, lab=False):
+    def __init__(self, sim, views, *, lab=False, editor=None):
+        self.editor = editor
         self.lab = lab
         self.files = LAB_FILES if lab else WRIST_FILES
         self.views = views
@@ -68,7 +80,8 @@ class Console:
             if cmd["op"] == "new":
                 # Keep the whole ball in view at the start. Never publish the sampled position.
                 self.start = (random.uniform(.18, .196), random.uniform(-.045, .045))
-            self.trial.reset(0, "manual", ball=self.start)
+                self.pose = pickup.START_POSE
+            self.trial.reset(0, "manual", ball=self.start, pose=self.pose)
 
     def lab_frame(self, error):
         t = self.trial
@@ -102,12 +115,39 @@ class Console:
                 if self.busy:
                     self.stop.set()
                 return True
-            if self.busy or rev != self.revision:
+            if self.busy or self.pending.full() or rev != self.revision:
                 return False
             self.busy = True
             self.stop.clear()
             self.pending.put_nowait(cmd)
             return True
+
+    def request_setup(self, request):
+        # Only the loopback editor can place a typed job on the graphics thread.
+        with self.changes:
+            if self.editor is None or self.busy or self.pending.full():
+                return False
+            if request.start:
+                self.busy = True
+            self.pending.put_nowait(request)
+            return True
+
+    def process_setup(self, request):
+        try:
+            if request.start:
+                self.trial.reset(0, "manual", ball=request.layout.ball, pose=request.layout.pose)
+                self.start, self.pose = request.layout.ball, request.layout.pose
+                self.publish()
+                result = {}
+            else:
+                result = self.editor.preview(request.layout)
+        except Exception as error:
+            if request.start:
+                with self.changes:
+                    self.busy = False
+            request.result.set_exception(error)
+        else:
+            request.result.set_result(result)
 
     def tick(self):
         if self.stop.is_set():
@@ -123,6 +163,9 @@ class Console:
     def run(self):
         while True:
             cmd = self.pending.get()
+            if isinstance(cmd, SetupRequest):
+                self.process_setup(cmd)
+                continue
             self.next_frame = self.deadline = time.monotonic()
             error = ""
             t = self.trial
@@ -157,6 +200,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; "
                          "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
@@ -208,35 +253,93 @@ class Handler(BaseHTTPRequestHandler):
         self.send(202 if accepted else 409)
 
 
+class SetupHandler(Handler):
+    """A separate loopback listener. No route for reading the running simulation."""
+
+    files = {"/": ("setup.html", "text/html"), "/style.css": ("style.css", "text/css"),
+             "/setup.css": ("setup.css", "text/css"), "/setup.js": ("setup.js", "text/javascript")}
+
+    def do_GET(self):
+        if not self.allowed():
+            return self.send(403)
+        if self.path not in self.files:
+            return self.send(404)
+        name, kind = self.files[self.path]
+        self.send(200, (ROOT / "console" / name).read_bytes(), kind)
+
+    def do_POST(self):
+        if not self.allowed(write=True) or self.headers.get_content_type() != "application/json":
+            return self.send(403)
+        if self.path not in ("/preview", "/start"):
+            return self.send(404)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 512:
+                return self.send(400)
+            layout = Layout.from_request(json.loads(self.rfile.read(length)))
+        except (ValueError, RecursionError):
+            return self.send(400)
+        job = SetupRequest(layout, self.path == "/start")
+        if not self.server.console.request_setup(job):
+            return self.send(409)
+        try:
+            result = job.result.result(timeout=8)
+        except Exception:
+            traceback.print_exc()
+            return self.send(503)
+        if job.start:
+            result = {"controls": self.server.controls}
+        self.send(200, json.dumps(result).encode())
+
+
+def listen(stack, console, port, handler):
+    server = stack.enter_context(ThreadingHTTPServer(("127.0.0.1", port), handler))
+    server.console = console
+    server.origins = {f"{h}:{port}": f"http://{h}:{port}" for h in ("127.0.0.1", "localhost")}
+    return server
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lab", action="store_true", help="Local diagnostics with multiple cameras and policies")
+    parser.add_argument("--setup-port", type=int, help="Separate local starting position editor")
     args = parser.parse_args()
+    if args.setup_port is not None and (args.lab or not 1024 <= args.setup_port <= 65535):
+        parser.error("Choose a separate unprivileged setup port for the wrist-only simulator.")
     public = os.getenv("CONSOLE_HOST")
     if public and args.lab:
         parser.error("The three-view lab cannot be served through CONSOLE_HOST.")
     host, port = os.environ.get("HOST", "127.0.0.1"), int(os.environ.get("PORT", 8963))
     if host != "127.0.0.1":
         raise SystemExit("The simulator only listens on IPv4 loopback.")
+    if args.setup_port == port:
+        parser.error("Setup and control ports must differ.")
     sim = make_sim(wrist_only=not args.lab)
-    views = Views(sim) if args.lab else WristView(sim)
-    try:
-        console = Console(sim, views, lab=args.lab)
-        with ThreadingHTTPServer((host, port), Handler) as server:
-            server.console = console
-            server.origins = {f"{h}:{port}": f"http://{h}:{port}" for h in (host, "localhost")}
-            if public:
-                server.origins[public] = "https://" + public
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-            print(f"OMX simulation ready at http://{host}:{port}", flush=True)
-            try:
-                console.run()
-            except KeyboardInterrupt:
-                pass
-            finally:
-                server.shutdown()
-    finally:
-        views.close()
+    with ExitStack() as stack:
+        views = Views(sim) if args.lab else WristView(sim)
+        stack.callback(views.close)
+        editor = None
+        if args.setup_port:
+            editor = SetupView(sim.model)
+            stack.callback(editor.close)
+        console = Console(sim, views, lab=args.lab, editor=editor)
+        server = listen(stack, console, port, Handler)
+        if public:
+            server.origins[public] = "https://" + public
+        servers = [server]
+        if editor:
+            setup = listen(stack, console, args.setup_port, SetupHandler)
+            setup.controls = f"https://{public}/" if public else f"http://{host}:{port}/"
+            servers.append(setup)
+            print(f"Local setup at http://{host}:{args.setup_port}", flush=True)
+        for listener in servers:
+            threading.Thread(target=listener.serve_forever, daemon=True).start()
+            stack.callback(listener.shutdown)
+        print(f"OMX simulation ready at http://{host}:{port}", flush=True)
+        try:
+            console.run()
+        except KeyboardInterrupt:
+            pass
 
 
 if __name__ == "__main__":
