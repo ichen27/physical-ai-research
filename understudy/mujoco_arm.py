@@ -154,14 +154,17 @@ class MujocoArm:
         self._since_arrival = _SETTLED_S
         self.after_step = None  # optional callback, called after each control step
 
-    def reset(self, ball_xy: Sequence[float]) -> None:
+    def reset(self, ball_xy: Sequence[float], *, pose: Sequence[float] = pickup.START_POSE) -> None:
+        """Set both the joint positions and the delayed servo targets to the same starting pose."""
+        if len(pose) != len(arm.ARM_JOINTS) or any(not j.lower <= q <= j.upper for j, q in zip(arm.ARM_JOINTS, pose)):
+            raise ValueError("Starting pose outside joint limits.")
+        start = [*pose, pickup.GRIPPER_OPEN_RAD]
         mujoco.mj_resetData(self.model, self.data)
-        for address, angle in zip(self._qpos, runtime.SENSED_START):
+        for address, angle in zip(self._qpos, start):
             self.data.qpos[address] = angle
         self.data.qpos[self._second_finger] = -pickup.GRIPPER_OPEN_RAD
         self.data.qpos[self._ball_qpos : self._ball_qpos + 3] = [ball_xy[0], ball_xy[1], pickup.BALL_RADIUS_M]
         self.data.qpos[self._ball_qpos + 3 : self._ball_qpos + 7] = [1, 0, 0, 0]
-        start = list(runtime.SENSED_START)
         for index, angle in zip(self._ctrl, start):
             self.data.ctrl[index] = angle
         self._sent = []

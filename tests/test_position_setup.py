@@ -1,0 +1,119 @@
+"""Check that a draft can seed a new trial without reading the operator's scene."""
+
+import http.client
+import json
+import threading
+import unittest
+from http.server import ThreadingHTTPServer
+from unittest.mock import Mock
+
+import numpy as np
+
+from scripts.console.setup import Layout
+from scripts.console.trial import grasp, make_sim
+from scripts.omx_console import Console, Handler, SetupHandler, SetupRequest
+
+DEFAULTS = dict(reach=190, side=0, height=185, forward=200, left=0, azimuth=117, elevation=-22)
+
+
+class PositionSetupTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.sim = make_sim(wrist_only=True)
+
+    def setUp(self):
+        self.editor = Mock()
+        camera = Mock()
+        camera.wrist.return_value = np.zeros((24, 32, 3), dtype=np.uint8)
+        self.console = Console(self.sim, camera, editor=self.editor)
+        self.layout = Layout.from_request(DEFAULTS)
+
+    def process(self, request):
+        c = self.console
+        self.assertTrue(c.request_setup(request))
+        c.process_setup(c.pending.get_nowait())
+        return request.result.result(timeout=1)
+
+    def test_preview_does_not_change_the_live_state(self):
+        c = self.console
+        before, current = self.sim.data.qpos.copy(), c.snapshot
+        self.editor.preview.return_value = {"overview": "draft", "wrist": "preview"}
+        self.assertEqual(self.process(SetupRequest(self.layout, False))["overview"], "draft")
+        self.editor.preview.assert_called_once_with(self.layout)
+        np.testing.assert_array_equal(before, self.sim.data.qpos)
+        self.assertEqual(c.snapshot, current)
+        self.assertNotIn("overview", json.loads(c.snapshot))
+        self.assertFalse(c.submit(c.revision, {"op": "start", **DEFAULTS}))
+
+    def test_start_and_reset_match_the_preview(self):
+        c = self.console
+        prior_rev = c.revision
+        layout = Layout.from_request(dict(DEFAULTS, side=14, left=-25, height=175))
+        self.process(SetupRequest(layout, True))
+        self.assertFalse(c.submit(prior_rev, {"op": "grip", "open": False}))
+        first = self.sim.data.qpos.copy()
+        np.testing.assert_allclose(grasp(c.trial.chain, self.sim.joint_angles()[:5]), [.19, .014, .175], atol=.00025)
+        np.testing.assert_allclose(self.sim.ball()[:2], [.20, -.025])
+        self.assertEqual(c.trial.targets, list(layout.pose))
+        self.assertEqual(c.trial.ticks, 0)
+        self.assertFalse(c.busy)
+        c.trial.publish = lambda: None
+        c.trial.execute(dict(op="move", axis=2, step=-10))
+        self.assertFalse(np.array_equal(first, self.sim.data.qpos))
+        c.reset({"op": "reset"})
+        np.testing.assert_array_equal(first, self.sim.data.qpos)
+        self.assertEqual(c.trial.targets, list(layout.pose))
+        self.assertEqual(c.trial.commands, [])
+        self.assertEqual(self.sim.model.ncam, 1)
+
+    def test_raised_start_allows_a_manual_pickup(self):
+        self.process(SetupRequest(self.layout, True))
+        t = self.console.trial
+        t.publish = lambda: None
+        for _ in range(8):
+            t.execute(dict(op="move", axis=2, step=-20))
+        t.execute(dict(op="grip", open=False))
+        for _ in range(5):
+            if t.status == "Waiting":
+                t.execute(dict(op="move", axis=2, step=20))
+        self.assertEqual(t.status, "Lifted")
+
+    def test_bad_settings_and_races(self):
+        for bad in [None, {}, dict(DEFAULTS, side=True), dict(DEFAULTS, left=61), dict(DEFAULTS, height=0),
+                    dict(DEFAULTS, forward=230.5), dict(DEFAULTS, mode="lab"), dict(DEFAULTS, azimuth=181)]:
+            with self.assertRaises(ValueError):
+                Layout.from_request(bad)
+        c = self.console
+        self.assertTrue(c.request_setup(SetupRequest(self.layout, True)))
+        self.assertFalse(c.request_setup(SetupRequest(self.layout, False)))
+        self.assertFalse(c.submit(c.revision, {"op": "new"}))
+        c.process_setup(c.pending.get_nowait())
+        self.assertTrue(c.submit(c.revision, {"op": "reset"}))
+        self.assertFalse(c.request_setup(SetupRequest(self.layout, True)))
+
+    def test_routes_and_origins_are_separate(self):
+        def check(handler, cases):
+            with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+                server.console = self.console
+                server.origins = {"local.test": "http://local.test"}
+                threading.Thread(target=server.serve_forever, daemon=True).start()
+                try:
+                    for path, method, origin, status in cases:
+                        with self.subTest(path=path, method=method, origin=origin):
+                            conn = http.client.HTTPConnection(*server.server_address, timeout=2)
+                            conn.request(method, path, "{}", {"Host": "local.test", "Origin": origin,
+                                                              "Content-Type": "application/json"})
+                            reply = conn.getresponse()
+                            self.assertEqual(reply.status, status)
+                            reply.read()
+                            conn.close()
+                finally:
+                    server.shutdown()
+
+        local = "http://local.test"
+        check(Handler, [("/setup", "GET", local, 404), ("/setup.js", "GET", local, 404),
+                        ("/preview", "POST", local, 404), ("/start", "POST", local, 404)])
+        check(SetupHandler, [("/state", "GET", local, 404), ("/action", "POST", local, 404),
+                             ("/start", "POST", "https://other.test", 403),
+                             ("/preview", "POST", "https://other.test", 403),
+                             ("/preview", "POST", local, 400), ("/", "GET", local, 200)])
