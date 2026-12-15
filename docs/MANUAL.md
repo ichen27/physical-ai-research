@@ -6,7 +6,7 @@ Known limitations:
 
 - The servo values in `understudy/arm.py` come from the vendor's MuJoCo model, which labels them approximate. They have not been measured on a real arm. Pickup training varies them widely for that reason; the reach baseline was trained earlier on single data-sheet estimates.
 - An arm set up through LeRobot has its own encoder offsets. It needs a calibration file (see [Calibration](#calibration-file)) before any policy output is sent to it.
-- The joint limits are a conservative choice for one arm on a clear desk. Check them against your own setup.
+- The trained policies and hardware runner use conservative joint limits for one arm on a clear desk. Check them against your own setup.
 
 ## Browser controls for the simulator
 
@@ -19,9 +19,14 @@ Launch the optional setup listener alongside the wrist simulator with `python sc
 ![Third-person starting position editor with a wrist preview](media/position-setup.png)
 
 1. Drag the large view to orbit, or choose **Perspective**, **Side** or **Top**. This changes only the setup camera.
-2. Set gripper height, reach and lateral position. Adjust the ball's forward distance and lateral offset. The values are millimetres relative to the base. L and R mean left and right when looking forward from behind the base. The starting fingers are open. A higher gripper gives the wrist camera a wider view of the desk without changing the lens.
-3. Check the wrist preview. The ball may leave the frame at some settings. Selecting **Start trial** replaces the single shared trial and opens the wrist-only page in the same tab. **Reset** there restores the chosen pose and ball. **New position** discards both and returns to a randomized standard trial.
-4. Only then let a desktop operator use the controls. Limit it to the wrist tab. The setup server renders an independent draft and has no live trial feed. The control server cannot return a third-person view. Returning to setup creates a new draft. The app cannot restrict access to other programs on the computer.
+2. Choose **High** (the default, 250 mm) for a wider view of the ball or **Pickup** for the previous 185 mm pose. **Vertical** straightens the arm above the shoulder. [**Past vertical**](media/position-past-vertical.png) carries it another 25° behind the shoulder. Both upright poses point the wrist camera away from the desk.
+3. Use **Position** to set the grip centre in millimetres relative to the base. Near full extension the solver keeps the requested height and adjusts reach and tilt. **Joints** lets you set all five arm angles and the finger opening directly. The preview flags starting poses that intersect the desk, ball or arm and prevents starting there. Adjust the ball's distance and offset separately. L and R mean left and right looking forward from behind the base.
+4. Check the wrist preview. The ball may leave the frame at some settings. Selecting **Start trial** replaces the single shared trial and opens the wrist-only page in the same tab. **Reset** there restores the chosen pose and ball. **New position** discards both and returns to a randomized standard trial.
+5. Only then let a desktop operator use the controls. Limit it to the wrist tab. The setup server renders an independent draft and has no live trial feed. The control server cannot return a third-person view. Returning to setup creates a new draft. The app cannot restrict access to other programs on the computer.
+
+The manual simulator uses the [ROBOTIS OMX-F follower specification](https://docs.robotis.com/docs/systems/omx/specifications/hardware/#follower-specification) for each joint. Base travel is −270° to +360°, shoulder and elbow each −120° to +90°, wrist bend ±100°, wrist roll ±270° and finger opening 0° to 100°. Joint combinations are still subject to collisions. The lab and hardware runner retain their separate limits. Check calibration and cabling on any actual arm.
+
+ROBOTIS lists 400 mm of reach. The height readout measures a different distance, from the desk to the simulated grip centre 15 mm back from the tool tip. With the arm vertical the [OMX-F model](../assets/open_manipulator_description/urdf/omx_f/omx_f.urdf) puts the shoulder 97.5 mm above the desk and the grip centre another 388.2 mm up, giving about 486 mm total. The [geometry calculation](../scripts/console/workspace.py) reads the link origins from that model.
 
 When using another computer, forward the setup port through SSH to the same port on the client. For example, run `ssh -NT -L 127.0.0.1:18968:127.0.0.1:18968 user@host` there. The optional macOS shortcut `scripts/console/open_setup.command` starts a background SSH forward if necessary and opens the editor. Its default SSH alias is `mini`. Set `OMX_SSH_HOST` and `OMX_SETUP_PORT` to override the alias or port. The handoff uses the HTTPS control host configured with `CONSOLE_HOST`. Without a gateway, forward the control port as well.
 
@@ -30,9 +35,9 @@ When using another computer, forward the setup port through SSH to the same port
 The default server builds a single camera on the simulated wrist. The browser receives a JPEG from that camera, a revision number, busy and rejection flags and a result only once the trial ends. No other images, joint readings, ball or gripper positions, contact flags, scene identifiers or previous attempts reach the operator. The server rejects policy commands and lab requests. The operator can use the page through the normal mouse controls. Limit any desktop automation to this tab yourself. The application cannot restrict the rest of a computer.
 
 1. Start with the orange ball visible. **New position** randomizes its placement within the initial view. **Reset** retries the current placement and starting pose.
-2. Choose a step size and move once. **Forward** moves away from the base (+X), **Left** moves toward +Y and **Up** raises the gripper (+Z). These directions stay fixed as the wrist turns. **Joints** rotates one joint at a time. Wait for **Ready** after each click.
+2. Choose a step size and move once. **Forward** moves away from the base (+X), **Left** moves toward +Y and **Up** raises the gripper (+Z). These directions stay fixed as the wrist turns. The wrist keeps its tilt when possible and can change tilt near a limit. **Joints** steps one joint or the finger opening at a time. Wait for **Ready** after each click.
 3. Use **Open** and **Close** to operate the gripper. The open fingers can be outside the camera's field of view. **Stop** interrupts a movement. **End trial** gives up the current attempt.
-4. The simulator scores **Lifted** when the ball centre stays above 50 mm with finger contact for half a simulated second. Otherwise the attempt expires after 15 simulated seconds. Time advances during steps and settling. Looking at a still frame takes no simulated time. The result says nothing about long-term retention.
+4. The simulator scores **Lifted** when the ball centre stays above 50 mm with finger contact for half a simulated second. The wrist-only attempt allows 120 simulated seconds so the base can turn through its full range. Time advances during steps and settling. Looking at a still frame takes no simulated time. The result says nothing about long-term retention.
 
 See the [initial wrist view](media/wrist-console.png) and [a completed lift](media/wrist-lift.png) from the same manual browser trial. This verifies that a lift is possible. A desktop agent's performance needs its own trials.
 

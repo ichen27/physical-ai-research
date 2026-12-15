@@ -35,6 +35,7 @@
         <figure class="primary" id="orbit">
           <img draggable="false" id="overview" alt="Third-person preview of the starting pose and ball">
           <figcaption>Third person</figcaption>
+          <span id="heightReadout"></span>
         </figure>
         <div class="line angles">
           <div class="segments">
@@ -48,6 +49,12 @@
           <button id="rotateRight" aria-label="Orbit right">→</button>
         </div>
       </div>
+      <div class="card poses line">
+        <h2>Poses</h2>
+        <div class="spacer"></div>
+        <button id="pickup">Pickup</button><button id="high">High</button>
+        <button id="vertical">Vertical</button><button id="past">Past vertical</button>
+      </div>
       <div class="card handoff line">
         <div><h2>Wrist-only trial</h2><p id="message" role="status">Preparing your preview…</p></div>
         <span class="spacer"></span>
@@ -60,8 +67,13 @@
         <figcaption>Wrist preview</figcaption>
       </figure>
       <div class="settings">
-        <h2>Gripper</h2>
+        <div class="segments" id="mode">
+          <button id="position" aria-pressed="true">Position</button>
+          <button id="joints" aria-pressed="false">Joints</button>
+        </div>
         <div id="arm"></div>
+        <div id="articulation" hidden></div>
+        <p id="note"></p>
         <div class="line ball-heading"><h2>Ball</h2><span class="spacer"></span><button class="minor" id="random">Randomize</button></div>
         <div id="ball"></div>
       </div>

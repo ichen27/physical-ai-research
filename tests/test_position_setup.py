@@ -9,7 +9,7 @@ from unittest.mock import Mock
 
 import numpy as np
 
-from scripts.console.setup import Layout
+from scripts.console.setup import JOINTS, Layout
 from scripts.console.trial import grasp, make_sim
 from scripts.omx_console import Console, Handler, SetupHandler, SetupRequest
 
@@ -66,11 +66,38 @@ class PositionSetupTests(unittest.TestCase):
         self.assertEqual(c.trial.commands, [])
         self.assertEqual(self.sim.model.ncam, 1)
 
+    def test_handoff_preserves_multi_turn_angles_and_partial_opening(self):
+        values = [355, -45, -70, 0, -265, 30]
+        request = {k: v for k, v in DEFAULTS.items() if k not in ("reach", "height", "side")}
+        layout = Layout.from_request(request | dict(zip(JOINTS, values)))
+        self.process(SetupRequest(layout, True))
+        self.editor.validate_start.assert_called_once_with(layout)
+        self.console.trial.publish = lambda: None
+        self.console.trial.execute(dict(op="joint", axis=5, step=5))
+        np.testing.assert_allclose(np.degrees(self.sim.data.ctrl), [*values[:5], 35], atol=.01)
+        self.console.reset({"op": "reset"})
+        np.testing.assert_allclose(np.degrees(self.sim.joint_angles()), values)
+        np.testing.assert_allclose(np.degrees(self.sim.data.ctrl), values)
+
+    def test_rejected_handoff_leaves_wrist_trial_unchanged(self):
+        before = self.sim.data.qpos.copy()
+        self.editor.validate_start.side_effect = ValueError("overlap")
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            self.process(SetupRequest(self.layout, True))
+        np.testing.assert_array_equal(self.sim.data.qpos, before)
+        self.assertFalse(self.console.busy)
+
     def test_raised_start_allows_a_manual_pickup(self):
+        for height, count in [(185, 8), (250, 11)]:
+            with self.subTest(height=height):
+                self.layout = Layout.from_request(dict(DEFAULTS, height=height))
+                self.pickup(count)
+
+    def pickup(self, count):
         self.process(SetupRequest(self.layout, True))
         t = self.console.trial
         t.publish = lambda: None
-        for _ in range(8):
+        for _ in range(count):
             t.execute(dict(op="move", axis=2, step=-20))
         t.execute(dict(op="grip", open=False))
         for _ in range(5):
@@ -111,9 +138,9 @@ class PositionSetupTests(unittest.TestCase):
                     server.shutdown()
 
         local = "http://local.test"
-        check(Handler, [("/setup", "GET", local, 404), ("/setup.js", "GET", local, 404),
+        check(Handler, [("/limits", "GET", local, 404), ("/setup", "GET", local, 404), ("/setup.js", "GET", local, 404),
                         ("/preview", "POST", local, 404), ("/start", "POST", local, 404)])
-        check(SetupHandler, [("/state", "GET", local, 404), ("/action", "POST", local, 404),
+        check(SetupHandler, [("/limits", "GET", local, 200), ("/state", "GET", local, 404), ("/action", "POST", local, 404),
                              ("/start", "POST", "https://other.test", 403),
                              ("/preview", "POST", "https://other.test", 403),
                              ("/preview", "POST", local, 400), ("/", "GET", local, 200)])

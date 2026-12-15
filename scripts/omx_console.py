@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
 
 from understudy import arm, pickup
-from scripts.console.setup import Layout, SetupView
+from scripts.console.setup import CONFIG, Layout, SetupView
 from scripts.console.trial import BUDGET, CASES, Interrupted, Trial, grasp, make_sim
 from scripts.console.views import Views, WristView, jpeg
 
@@ -80,8 +80,8 @@ class Console:
             if cmd["op"] == "new":
                 # Keep the whole ball in view at the start. Never publish the sampled position.
                 self.start = (random.uniform(.18, .196), random.uniform(-.045, .045))
-                self.pose = pickup.START_POSE
-            self.trial.reset(0, "manual", ball=self.start, pose=self.pose)
+                self.pose, self.opening = pickup.START_POSE, pickup.GRIPPER_OPEN_RAD
+            self.trial.reset(0, "manual", ball=self.start, pose=self.pose, opening=self.opening)
 
     def lab_frame(self, error):
         t = self.trial
@@ -135,8 +135,10 @@ class Console:
     def process_setup(self, request):
         try:
             if request.start:
-                self.trial.reset(0, "manual", ball=request.layout.ball, pose=request.layout.pose)
-                self.start, self.pose = request.layout.ball, request.layout.pose
+                layout = request.layout
+                self.editor.validate_start(layout)
+                self.trial.reset(0, "manual", ball=layout.ball, pose=layout.pose, opening=layout.opening)
+                self.start, self.pose, self.opening = layout.ball, layout.pose, layout.opening
                 self.publish()
                 result = {}
             else:
@@ -262,6 +264,8 @@ class SetupHandler(Handler):
     def do_GET(self):
         if not self.allowed():
             return self.send(403)
+        if self.path == "/limits":
+            return self.send(200, json.dumps(CONFIG).encode())
         if self.path not in self.files:
             return self.send(404)
         name, kind = self.files[self.path]
@@ -284,6 +288,8 @@ class SetupHandler(Handler):
             return self.send(409)
         try:
             result = job.result.result(timeout=8)
+        except ValueError:
+            return self.send(400)
         except Exception:
             traceback.print_exc()
             return self.send(503)
