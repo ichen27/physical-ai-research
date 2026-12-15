@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Understudy · OMX simulator</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/console.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="wrap line">
+    <svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+      <rect width="36" height="36" rx="10" fill="#fc6126"/>
+      <g fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 27h14m-8-4-3-9m6-3 9 2m1 1 1 4m-2 5-2-3 4-2 4 2-2 3"/>
+        <circle cx="11" cy="11" r="3.5"/><path d="M8 27a5 5 0 0 1 10 0"/>
+      </g>
+    </svg>
+    <strong>Understudy</strong><span class="sub">ROBOTIS OMX</span>
+    <span class="spacer"></span>
+    <span class="live" id="connection">Connecting</span>
+    <button id="history" class="minor"><svg viewBox="0 0 24 24"><path d="M3 5v5h5 M3 10a9 9 0 1 1 1 7 M12 7v5l3 2"/></svg>Trial log</button>
+  </div>
+</header>
+<main class="wrap">
+  <section class="intro line">
+    <div><h1>Pick up the ball</h1><p>Hold the orange ball above 50 mm for half a second.</p></div>
+    <div class="spacer"></div>
+    <div class="chooser line">
+      <button id="prev" aria-label="Previous scene" data-idle><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      <span>Scene <b id="case">01 / 06</b></span>
+      <button id="next" aria-label="Next scene" data-idle><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    </div>
+    <button class="minor" id="reset" data-idle><svg viewBox="0 0 24 24"><path d="M3 4v6h6 M3 10a9 9 0 1 1 1 7"/></svg><span id="reset-label">Reset</span></button>
+  </section>
+  <div class="layout">
+    <section class="views" aria-label="Camera feeds">
+      <figure class="primary" id="scene"><img alt="Perspective view of the simulated arm"><figcaption>Workspace</figcaption></figure>
+      <figure id="overhead"><img alt="Overhead view of the gripper and ball"><figcaption>Overhead</figcaption>
+        <canvas width="960" height="540" aria-label="Select the ball centre for assisted pickup"></canvas>
+      </figure>
+      <figure id="wrist"><img alt="View from the simulated wrist camera"><figcaption>Wrist</figcaption></figure>
+    </section>
+    <section class="panel" aria-label="Robot controls">
+      <div class="line heading"><h2>Arm controls</h2><span class="spacer"></span><span id="status" role="status">Loading</span></div>
+      <div id="mode" class="segments">
+        <button data-mode="manual" data-idle>Manual</button>
+        <button data-mode="assisted" data-idle>Assisted</button>
+        <button data-mode="trained" data-idle>Trained</button>
+      </div>
+      <div id="manual">
+        <div class="line tabs">
+          <button id="move" aria-pressed="true">Move</button>
+          <button id="joint" aria-pressed="false">Joints</button>
+          <span class="spacer"></span><span id="units">Millimetres</span>
+        </div>
+        <div class="line increments" id="steps"></div>
+        <div id="axes"></div>
+        <div class="line group"><h3>Gripper</h3><span class="spacer"></span><output id="finger"></output></div>
+        <div class="grips">
+          <button id="open" data-control><svg viewBox="0 0 24 24"><path d="M8 5H4v14h4 M16 5h4v14h-4 M10 12H7m2-2-2 2 2 2m5-2h3m-2-2 2 2-2 2"/></svg>Open</button>
+          <button id="close" data-control><svg viewBox="0 0 24 24"><path d="M10 5H7v14h3 M14 5h3v14h-3 M1 12h4l-2-2m2 2-2 2m20-2h-4l2-2m-2 2 2 2"/></svg>Close</button>
+        </div>
+      </div>
+      <div id="feedback" class="line">
+        <div>Ball height<output id="height"></output></div>
+        <div>Contact<output id="contact"></output></div>
+        <div>Actions<output id="count"></output></div>
+      </div>
+      <div id="auto" hidden>
+        <h3 id="method"></h3>
+        <p id="description"></p>
+        <button class="primaryAction" id="run">Run pickup</button>
+        <div id="readings"></div>
+      </div>
+      <div class="results">
+        <div class="line"><span>Simulation time</span><span class="spacer"></span><output id="time">0.0 / 15 s</output></div>
+        <progress id="progress" max="15" value="0"></progress>
+        <div class="line actions">
+          <button id="finish">End trial</button>
+          <button id="stop"><svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="1" fill="currentColor" stroke="none"/></svg>Stop</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <footer class="line"><span id="hint">Select a camera to enlarge it.</span><span class="spacer"></span><span>MuJoCo &nbsp; / &nbsp; 30 Hz</span></footer>
+</main>
+<div id="alert" role="alert" hidden></div>
+<dialog id="log">
+  <div class="line"><h2>Trial log</h2><span class="spacer"></span><button class="minor" id="dismiss">Done</button></div>
+  <p>Last 30 completed trials in this session. Changing modes or scenes resets the arm and discards an unfinished attempt.</p>
+  <table><thead><tr><th>Scene</th><th>Control</th><th>Outcome</th><th>Peak</th><th>Sim time</th></tr></thead><tbody></tbody></table>
+  <p id="empty">No trials completed yet.</p><button id="export" class="minor">Download JSON</button>
+</dialog>
+</body>
+</html>

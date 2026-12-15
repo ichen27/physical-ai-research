@@ -61,7 +61,7 @@ Feature branches and pull requests into `main`. No direct pushes of implementati
 
 ## Shipping decisions (2026-11-24)
 
-- Launcher (Limelight Labs OS): no.
+- Launcher (Limelight Labs OS): updated 2026-12-15. Deploy the simulation controls as Understudy. The console is simulation only. It must never offer a serial port, a physical camera or a switch to hardware. The operator runs their own desktop automation. The machine-specific launcher manifest stays in the ignored `launcher.local.json`.
 - Repository visibility: public.
 - Name: brand name, Understudy, for the project and the Python package. The GitHub repository was renamed `physical-ai-research` on 2026-11-27 (Ivan's choice), as a home for more robot work than this one arm project.
 - License: MIT.

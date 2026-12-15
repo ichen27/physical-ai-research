@@ -8,10 +8,25 @@ Known limitations:
 - An arm set up through LeRobot has its own encoder offsets. It needs a calibration file (see [Calibration](#calibration-file)) before any policy output is sent to it.
 - The joint limits are a conservative choice for one arm on a clear desk. Check them against your own setup.
 
+## Browser controls for the simulator
+
+With Python 3.11 or later, install `python -m pip install -r requirements-dev.txt`, run `python scripts/omx_console.py` from the repository root and open [the console](http://127.0.0.1:8963). MuJoCo needs an OpenGL context. This program only creates a simulated arm. It never opens a serial port or a physical camera.
+
+- **Manual** moves the point between the claws. In the overhead view, right is +X and forward is +Y. Up raises the gripper. Choose the step size, click once, then wait for **Waiting** before the next click. **Joints** turns one joint at a time. The angle next to **Gripper** is the measured finger angle. Closing on the ball should leave a gap.
+- **Assisted** takes a click on the overhead image. The console projects the click onto a plane one ball radius above the desk. The trained teacher uses this estimate, which can be wrong. Click **Run assisted pickup**.
+- **Trained** runs the mask-only student from rendered wrist images and joint readings. The initial guess comes from the student's first look. It gets no true ball coordinates. An uncertain first look can end the trial before the arm moves.
+
+The scene arrows select six fixed starts. Select a smaller view to enlarge it. Switching modes or scenes and resetting discards the current attempt. Stop interrupts a running command. End trial records a manual miss. Time advances only during movement and settling, up to 15 simulated seconds. A lift ends the trial when the ball centre is above 50 mm and a finger remains in contact for 15 consecutive control steps. The console measures an initial lift. The longer experiments elsewhere in this repository also test retention and final position.
+
+The server keeps one shared scene and up to 30 finished trials in memory. Download the trial log before restarting to keep the actions and outcomes. For comparisons, record the operator separately and include misses and stops. A scripted test of Manual is no evidence about a human or desktop agent's performance.
+
+The server binds to IPv4 loopback only. The default port is 8963. Set `PORT` to change it. An authenticating HTTPS reverse proxy that preserves Host can be enabled with `CONSOLE_HOST` set to the bare hostname. Only use this behind a trusted sign-in gateway. The app itself has no login. The server reports readiness at `/health` after rendering its first frame.
+
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
+| `scripts/omx_console.py`, `scripts/console/` | Simulation server, browser controls, camera rendering and trial scoring |
 | `understudy/arm.py` | Joint order, limits, servo assumptions, tick and radian conversion, calibration |
 | `understudy/kinematics.py` | Gripper-tip position from joint angles, read from the URDF |
 | `understudy_isaac/` | Isaac Lab task and training settings. Needs Isaac Lab |
