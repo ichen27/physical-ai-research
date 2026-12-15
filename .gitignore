@@ -13,3 +13,5 @@ results/**/*.mp4
 *.local/
 # The pictures a student was shown during a run on the real arm.
 *.pictures.npz
+# Locally compiled macOS biometric prompt.
+/scripts/omx_local/Confirm

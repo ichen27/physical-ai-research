@@ -4,7 +4,7 @@ Repository: https://github.com/ichen27/physical-ai-research (public, MIT), named
 
 ## What this is
 
-Sim-to-real reinforcement learning for the ROBOTIS OMX follower arm. Stage 1 is reaching a target point. Stage 2 is picking up a foam golf ball. The pickup holds the ball in both the training simulator and the MuJoCo cross-check. Nothing has run on the real arm.
+Sim-to-real reinforcement learning for the ROBOTIS OMX follower arm. Stage 1 is reaching a target point. Stage 2 is picking up a foam golf ball. The pickup holds the ball in both the training simulator and the MuJoCo cross-check. Earlier command-line experiments ran on the real arm. The browser controller has separate validation.
 
 ## Architecture
 
@@ -61,7 +61,7 @@ Feature branches and pull requests into `main`. No direct pushes of implementati
 
 ## Shipping decisions (2026-11-24)
 
-- Launcher (Limelight Labs OS): updated 2026-12-15. Deploy the simulation controls as Understudy. The console is simulation only. It must never offer a serial port, a physical camera or a switch to hardware. The operator runs their own desktop automation. The machine-specific launcher manifest stays in the ignored `launcher.local.json`.
+- Launcher (Limelight Labs OS): updated 2026-12-15. Understudy offers simulator controls and a Real arm link to the attended loopback controller on the USB Mac. Keep hardware access, camera frames and biometric approval local to that Mac. Never expose the USB service through the launcher proxy. Implementing controls does not authorize physical actuation. The operator runs their own desktop automation. The machine-specific launcher manifest stays in the ignored `launcher.local.json`.
 - Repository visibility: public.
 - Name: brand name, Understudy, for the project and the Python package. The GitHub repository was renamed `physical-ai-research` on 2026-11-27 (Ivan's choice), as a home for more robot work than this one arm project.
 - License: MIT.

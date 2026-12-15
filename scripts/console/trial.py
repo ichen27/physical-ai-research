@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from scripts.console.jog import grasp, jog
 from understudy import arm, eye, pickup, runner, runtime
 from understudy.camera_model import WristCamera
 from understudy.kinematics import Chain
@@ -77,26 +78,6 @@ def make_sim() -> MujocoArm:
             panel = name in ("link2", "link3")
             model.geom_rgba[i] = [.54, .60, .67, 1] if panel else [.21, .235, .27, 1]
     return MujocoArm(model)
-
-
-def grasp(chain, angles):
-    return np.array(chain.point_in_tip_frame(angles, pickup.GRASP_POINT_FROM_TIP))
-
-
-def jog(chain, angles, offset):
-    """Move the centre between the claws. Keep pitch and roll, including near the desk."""
-    q = np.array(angles, dtype=float)
-    target = grasp(chain, q) + offset
-    # Changes to the three parallel pitch joints sum to zero.
-    basis = np.array([[1., 0, 0, 0, 0], [0, 1., 0, -1., 0], [0, 0, 1., -1., 0]])
-    for _ in range(12):
-        p = grasp(chain, q)
-        if np.linalg.norm(target - p) < .00025 and np.allclose(arm.clamp_to_limits(q), q):
-            return q.tolist()
-        jac = np.array([(grasp(chain, q + b * 1e-5) - p) / 1e-5 for b in basis]).T
-        change = np.linalg.lstsq(jac, target - p, rcond=1e-4)[0]
-        q += np.clip(change, -.12, .12) @ basis
-    raise ValueError("Outside joint range. Try a smaller step or change the wrist angle.")
 
 
 class Trial:

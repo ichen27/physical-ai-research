@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Understudy · Real OMX arm</title>
+<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/local.css">
+<script src="/local.js" defer></script>
+</head>
+<body>
+<header><div class="wrap line">
+  <svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+    <rect width="36" height="36" rx="10" fill="#fc6126"/>
+    <g fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 27h14m-8-4-3-9m6-3 9 2m1 1 1 4m-2 5-2-3 4-2 4 2-2 3"/>
+      <circle cx="11" cy="11" r="3.5"/><path d="M8 27a5 5 0 0 1 10 0"/>
+    </g>
+  </svg>
+  <strong>Understudy</strong><span class="sub">ROBOTIS OMX</span>
+  <span class="spacer"></span><b class="physical">REAL ARM</b><span id="clock"></span>
+  <button id="release">■ Stop &amp; release</button>
+</div></header>
+<main class="wrap">
+  <div class="intro line"><h1>Control the real arm</h1><span class="spacer"></span><span id="status">Connecting</span></div>
+  <section class="layout">
+    <div class="left">
+      <div class="camera">
+        <span class="tag">Wrist camera</span>
+        <div id="placeholder">
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="4" y="11" width="28" height="26" rx="6"/><path d="M32 20l12-7v22l-12-7"/></svg>
+          <h2>Waiting for the wrist camera</h2>
+          <p>Only the Innomaker camera on the arm is used.</p>
+        </div>
+        <img id="video" alt="Live wrist camera" hidden>
+      </div>
+      <div class="panel setup">
+        <div class="line"><h2>MacBook USB</h2><span class="spacer"></span>
+          <button id="check" disabled>Check connection</button>
+          <button id="enable" disabled>Enable with Touch ID</button>
+        </div>
+        <p id="message" role="status">Waiting for the local controller.</p>
+      </div>
+      <div class="warning">
+        <b>Stay at the power switch. Keep people clear.</b>
+        Support the arm over a padded surface. Stop, lost video, leaving the tab or the 3-minute timeout can release torque and drop the arm. Cut power directly in an emergency.
+      </div>
+    </div>
+    <section class="panel control">
+      <div class="line"><h2>Manual controls</h2></div>
+      <div class="segments"><button id="move" aria-pressed="true">Move</button><button id="joint" aria-pressed="false">Joints</button></div>
+      <div id="steps" class="line increments"></div>
+      <div id="axes"></div>
+      <div class="line group"><h3>Gripper</h3><span class="spacer"></span><output id="finger">—</output></div>
+      <div class="grips"><button data-jog id="open" disabled>Open 5°</button><button data-jog id="close" disabled>Close 5°</button></div>
+      <p id="guide">Directions are relative to the arm base. Positions are estimated from encoders.</p>
+      <div class="foot"><b>One click, one step</b><p>Wait for Enabled before the next move. Lower onto a support before releasing torque.</p></div>
+    </section>
+  </section>
+</main>
+<dialog id="consent">
+  <h2>Enable the physical motors?</h2>
+  <p>Only continue if you can see the entire arm, it is supported, and its path is clear. Verify that the base is secure and your hand can reach the power switch.</p>
+  <p>The gripper can pinch. The arm may fall if it loses power, camera or page contact. A camera view cannot check clearance for you.</p>
+  <div class="line"><button id="cancel">Cancel</button><button id="confirm">Clear · Request Touch ID</button></div>
+</dialog>
+</body>
+</html>

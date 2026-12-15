@@ -15,6 +15,8 @@ In simulation the final teacher lifts the ball in 200 of 200 tries and still hol
 
 **Status in one line:** it works in simulation, it has worked a handful of times on the real arm, and it is not reliable yet. [Section 9](#9-limitations) lists what is not known.
 
+**Browser controls.** Try [the simulated arm](docs/MANUAL.md#browser-controls-for-the-simulator) or use **Real arm ↗** to open the [attended USB controller](docs/MANUAL.md#browser-controls-for-the-physical-arm) on a calibrated Mac with Touch ID. The new USB interface has been tested with simulated devices. Its physical motion remains unverified.
+
 ## Contents
 
 1. [Introduction](#1-introduction)

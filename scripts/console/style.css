@@ -31,6 +31,14 @@ strong {font-size:21px;letter-spacing:-.9px}
 .live::before {content:"";width:7px;height:7px;border-radius:50%;background:#ef6a34}
 .live.ok::before {background:#19966f; box-shadow:0 0 0 3px #e3f6ef}
 .minor,.chooser {height:36px;border-radius:9px;font-size:13px}
+#physical {display:inline-flex;align-items:center;white-space:nowrap;padding:0 13px;text-decoration:none;color:white;background:#222e3b;font-weight:550}
+#physical:hover {background:#394759}
+#physical:focus-visible {outline:3px solid #f78955;outline-offset:2px}
+@media (max-width:490px) {
+  #physical {padding:0 8px}
+  header .line:has(#physical) {flex-wrap:wrap;height:auto;padding:8px 0}
+  #connection {order:1;width:100%}
+}
 .intro {margin:24px 0 20px}
 h1 {font-size:clamp(23px,2.1vw,30px);font-weight:630;letter-spacing:-1px}
 p {margin-top:5px;line-height:1.5;font-size:14px}

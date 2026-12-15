@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from typing import Sequence
+from typing import Callable, Sequence
 
 from . import arm
 from .runner import SERVO_IDS, ArmReading
@@ -192,8 +192,13 @@ class DynamixelArm:
 
     # Driving -----------------------------------------------------------------
 
-    def configure(self) -> None:
+    def configure(
+        self, *, before_enable: Callable[[int], None] | None = None,
+        current_limit_ma: int = GRIPPER_GOAL_CURRENT_MA,
+    ) -> None:
         """Apply the vendor follower settings for a run and switch torque on, holding the present pose."""
+        if not 0 < current_limit_ma <= GRIPPER_GOAL_CURRENT_MA:
+            raise ValueError("invalid gripper current limit")
         problems = self.check_ready()
         if problems:
             raise RuntimeError("arm is not ready:\n  " + "\n  ".join(problems))
@@ -207,10 +212,12 @@ class DynamixelArm:
             self._write(dxl_id, GOAL_POSITION, self._read(dxl_id, PRESENT_POSITION))
         gripper = arm.GRIPPER_DXL_ID
         self._saved[(gripper, GOAL_CURRENT[0])] = self._read(gripper, GOAL_CURRENT)
-        self._write(gripper, GOAL_CURRENT, min(self._saved[(gripper, GOAL_CURRENT[0])], GRIPPER_GOAL_CURRENT_MA))
+        self._write(gripper, GOAL_CURRENT, min(self._saved[(gripper, GOAL_CURRENT[0])], current_limit_ma))
         self.set_profile_time(arm.VENDOR_PROFILE_TIME_S)
         for dxl_id in SERVO_IDS:
             self._write(dxl_id, BUS_WATCHDOG, WATCHDOG_500_MS)
+            if before_enable is not None:
+                before_enable(dxl_id)
             self._write(dxl_id, TORQUE_ENABLE, 1)
 
     def set_profile_time(self, seconds: float) -> None:
@@ -277,27 +284,33 @@ class DynamixelArm:
                 try:
                     self._write(dxl_id, TORQUE_ENABLE, 0)
                     break
-                except RuntimeError as error:
+                except (RuntimeError, OSError) as error:
                     last = str(error)
             else:
                 problems.append(f"TORQUE NOT CONFIRMED OFF on servo {dxl_id}: {last}. Disconnect the arm's power.")
+        released = set()
+        for dxl_id in SERVO_IDS:
+            try:
+                if self._read(dxl_id, TORQUE_ENABLE):
+                    problems.append(f"servo {dxl_id} still reports torque on. Disconnect the arm's power.")
+                else:
+                    released.add(dxl_id)
+            except (RuntimeError, OSError) as error:
+                problems.append(f"could not confirm torque is off: {error}. Disconnect the arm's power.")
+        # Leave the watchdog in place where release is uncertain.
         if self._configured:
-            for dxl_id in SERVO_IDS:
+            for dxl_id in sorted(released):
                 try:
                     self._write(dxl_id, BUS_WATCHDOG, 0)
-                except RuntimeError as error:
+                except (RuntimeError, OSError) as error:
                     problems.append(str(error))
             sizes = {register[0]: register for register in (*_RESTORED, GOAL_CURRENT)}
             for (dxl_id, address), value in self._saved.items():
+                if dxl_id not in released:
+                    continue
                 try:
                     self._write(dxl_id, sizes[address], value)
-                except RuntimeError as error:
+                except (RuntimeError, OSError) as error:
                     problems.append(str(error))
-        try:
-            for dxl_id in SERVO_IDS:
-                if self._read(dxl_id, TORQUE_ENABLE):
-                    problems.append(f"servo {dxl_id} still reports torque on. Disconnect the arm's power.")
-        except RuntimeError as error:
-            problems.append(f"could not confirm torque is off: {error}. Disconnect the arm's power.")
         self._port.closePort()
         return problems

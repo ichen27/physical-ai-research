@@ -22,10 +22,56 @@ The server keeps one shared scene and up to 30 finished trials in memory. Downlo
 
 The server binds to IPv4 loopback only. The default port is 8963. Set `PORT` to change it. An authenticating HTTPS reverse proxy that preserves Host can be enabled with `CONSOLE_HOST` set to the bare hostname. Only use this behind a trusted sign-in gateway. The app itself has no login. The server reports readiness at `/health` after rendering its first frame.
 
+## Browser controls for the physical arm
+
+**Real arm ↗** opens the [local controller](http://127.0.0.1:18965/) on the Mac connected over USB. Only this separate process talks to the OpenRB-150 and the Innomaker-U20CAM-720P wrist camera. The simulator can run on a different machine. Keep the physical controller on loopback and out of reverse proxies, tunnels and public deployments. It assumes a trusted Mac, browser, extensions and local processes. Any software controlling the unlocked page can command steps during an enabled session.
+
+![The local control page refusing motion with the USB controller disconnected](media/real-controls.png)
+
+**Status.** The browser and shutdown paths have been exercised with fake devices, and a jog has been tested in MuJoCo. This interface has yet to drive a physical arm. The earlier real-arm results below used a separate command-line program.
+
+### Install on the Mac at the arm
+
+Use a Mac with Touch ID configured, a Swift compiler, Python 3.11 or later and an FFmpeg build with AVFoundation. From the repository root in a local Terminal, with a virtual environment active, run the following.
+
+```sh
+python -m pip install numpy opencv-python-headless dynamixel-sdk pyserial
+swiftc -O scripts/omx_local/Confirm.swift -o scripts/omx_local/Confirm
+scripts/omx_local/Confirm --check
+```
+
+The last command checks Touch ID availability without requesting authentication. Prepare the existing arm-specific `calibration.local.json` as described under [Real arm](#real-arm), including its gripper reading. Create a private `rig.local.json` from independently verified measurements for that installation. It is a JSON object with three required fields.
+
+| Field | Meaning |
+| --- | --- |
+| `calibration_sha256` | Exact lowercase file digest from `shasum -a 256 calibration.local.json` |
+| `homing` | Six signed integers, the expected Homing Offset register readings in ID order 11 through 16 |
+| `travel` | Six pairs of minimum and maximum ticks in the same order, restricted to verified travel inside physical and stored limits |
+
+Keep these files private. Never expand a range just to pass a check. Extended and current-based position modes need software bounds. See the ROBOTIS [XL430](https://emanual.robotis.com/docs/en/dxl/x/xl430-w250/) and [XL330](https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/) tables for the mode, drive, watchdog and telemetry registers. XL430 reports inferred load and XL330 reports current. Neither is a measurement of force at a fingertip.
+
+```sh
+python scripts/real_console.py --profile rig.local.json \
+  --calibration calibration.local.json --ffmpeg "$(command -v ffmpeg)"
+```
+
+Keep Terminal open and allow its camera permission when prompted. The optional `scripts/omx_local/start.command` launcher uses the same arguments with paths configurable through `OMX_PYTHON`, `OMX_CALIBRATION` and `OMX_FFMPEG`. Starting the server alone opens no hardware.
+
+### Supervised use
+
+1. Secure the base, clear the full work area, arrange a stable support over padding and have the physical power switch within reach. Connect the two USB devices with motor power off. Use the normal power supply for servo checks, with torque disabled. Close other arm controllers.
+2. Click **Check connection**. This only reads registers, checks the calibrated pose and starts wrist video. Confirm that you see the actual scene and that the arm is stationary and supported. A refused pose, lost image or hardware fault blocks enabling. Resolve the cause with power off.
+3. **Enable with Touch ID** repeats the checks after local approval and enables holding at the measured pose. The owner must watch the entire arm directly. The first test should be a single supervised small step with clear travel. Verify direction and speed before allowing any further clicks.
+4. Each click requests one Cartesian step (2, 5 or 10 mm), one joint step (1, 3 or 5 degrees) or one 5-degree gripper step. Wait for **Enabled** and check the result before another click. Steps can be refused or shortened. The coordinates are estimates from the encoders. The software checks travel, tracking, temperature, speed and effort, but cannot detect all collisions, people or stale images. No pickup policy or repeated-move command is exposed here.
+5. Return to a supported position before the three-minute deadline. **Stop & release** or Escape requests torque off on all six motors. Losing the visible page or wrist feed, exiting Terminal and session expiry also trigger shutdown. **A raised arm can drop.** A software stop can fail. Cut motor power directly in an emergency or if release cannot be verified. A shutdown fault locks the session. Investigate before restarting.
+
+Run `python -W error -m unittest discover -s tests -p test_real_console.py` with the development dependencies for hardware-free checks. See [Validation](#validation) for the full suite.
+
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
+| `scripts/real_console.py`, `scripts/omx_local/` | Local macOS USB controller, biometric confirmation and physical motion checks |
 | `scripts/omx_console.py`, `scripts/console/` | Simulation server, browser controls, camera rendering and trial scoring |
 | `understudy/arm.py` | Joint order, limits, servo assumptions, tick and radian conversion, calibration |
 | `understudy/kinematics.py` | Gripper-tip position from joint angles, read from the URDF |
