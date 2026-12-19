@@ -8,11 +8,12 @@ import math
 import os
 import queue
 import random
+import secrets
 import sys
 import threading
 import time
 import traceback
-from concurrent.futures import Future
+from concurrent.futures import Future, wait
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -52,6 +53,8 @@ class SetupRequest:
     layout: Layout
     start: bool
     result: Future = field(default_factory=Future)
+    deadline: float = field(init=False)
+    ticket: str = field(default_factory=lambda: secrets.token_hex(12))
 
 
 class Console:
@@ -59,6 +62,7 @@ class Console:
 
     def __init__(self, sim, views, *, lab=False, editor=None):
         self.editor = editor
+        self.last_start = None
         self.lab = lab
         self.files = LAB_FILES if lab else WRIST_FILES
         self.views = views
@@ -127,12 +131,25 @@ class Console:
         with self.changes:
             if self.editor is None or self.busy or self.pending.full():
                 return False
+            request.deadline = time.monotonic() + 8
             if request.start:
+                self.last_start = request
                 self.busy = True
             self.pending.put_nowait(request)
             return True
 
+    def cancel_setup(self, request):
+        # Release only the reservation for a job that has not reached the graphics thread.
+        with self.changes:
+            if not request.result.done() and request.result.cancel() and request.start:
+                self.busy = False
+
     def process_setup(self, request):
+        with self.changes:
+            if time.monotonic() >= request.deadline:
+                self.cancel_setup(request)
+            if not request.result.set_running_or_notify_cancel():
+                return
         try:
             if request.start:
                 layout = request.layout
@@ -266,6 +283,12 @@ class SetupHandler(Handler):
             return self.send(403)
         if self.path == "/limits":
             return self.send(200, json.dumps(CONFIG).encode())
+        if self.path.startswith("/start/"):
+            with self.server.console.changes:
+                job = self.server.console.last_start
+            if job is None or self.path != "/start/" + job.ticket:
+                return self.send(404)
+            return self.reply_setup(job)
         if self.path not in self.files:
             return self.send(404)
         name, kind = self.files[self.path]
@@ -286,8 +309,20 @@ class SetupHandler(Handler):
         job = SetupRequest(layout, self.path == "/start")
         if not self.server.console.request_setup(job):
             return self.send(409)
+        wait([job.result], timeout=max(0, job.deadline - time.monotonic()))
+        self.server.console.cancel_setup(job)
+        self.reply_setup(job)
+
+    def reply_setup(self, job):
+        if job.result.cancelled():
+            return self.send(408)
+        if not job.result.done():
+            # A claimed Start may already be changing the trial. Never tell the editor to retry it.
+            if job.start:
+                return self.send(202, json.dumps({"pending": "/start/" + job.ticket}).encode())
+            return self.send(503)
         try:
-            result = job.result.result(timeout=8)
+            result = job.result.result()
         except ValueError:
             return self.send(400)
         except Exception:

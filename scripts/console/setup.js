@@ -85,8 +85,15 @@ function request() {
 }
 
 async function post(path, body) {
-  const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json"},
+  let r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json"},
     body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+  while (path === "/start" && r.status === 202) {
+    const {pending} = await r.json();
+    message("The trial is starting. Waiting for the wrist camera…");
+    await new Promise(resolve => setTimeout(resolve, 500));
+    r = await fetch(pending, {signal:AbortSignal.timeout(10000)});
+  }
+  if (r.status === 408) throw Error("The simulator did not start this request. Try again.");
   if (r.status === 409) throw Error("Wait for the arm to finish its step, then try again.");
   if (r.status === 400) throw Error("Position unreachable. Change reach or use Joints.");
   if (!r.ok) throw Error("Setup unavailable. Reload to reconnect.");
@@ -107,18 +114,18 @@ async function preview() {
       await image.decode();
       return image;
     }));
+    if (version !== generation) return;
     for (const image of images) $(image.id).replaceWith(image);
     $("heightReadout").textContent = "Grip height  " + result.position.height + " mm";
-    if (version === generation) {
-      lastPose = result;
-      Object.assign(settings, source === "position" ? result.degrees : result.position);
-      sync();
-      describe();
-      ready = version;
-      $("start").disabled = !!result.warning;
-      message(result.warning || "Start replaces the current trial and closes this view.", !!result.warning);
-    }
+    lastPose = result;
+    Object.assign(settings, source === "position" ? result.degrees : result.position);
+    sync();
+    describe();
+    ready = version;
+    $("start").disabled = !!result.warning;
+    message(result.warning || "Start replaces the current trial and closes this view.", !!result.warning);
   } catch (error) {
+    if (version !== generation) return;
     $("heightReadout").textContent = "Last valid pose";
     message(error.message,true);
   } finally {

@@ -5,7 +5,7 @@ import json
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -117,6 +117,72 @@ class PositionSetupTests(unittest.TestCase):
         c.process_setup(c.pending.get_nowait())
         self.assertTrue(c.submit(c.revision, {"op": "reset"}))
         self.assertFalse(c.request_setup(SetupRequest(self.layout, True)))
+
+    def test_expired_start_cannot_replace_trial(self):
+        c = self.console
+        before = c.snapshot
+        for dispatch_first in (False, True):
+            with self.subTest(dispatch_first=dispatch_first):
+                job = SetupRequest(self.layout, True)
+                self.assertTrue(c.request_setup(job))
+                job.deadline = 0
+                if not dispatch_first:
+                    c.cancel_setup(job)
+                c.process_setup(c.pending.get_nowait())
+                self.assertTrue(job.result.cancelled())
+                self.assertFalse(c.busy)
+                self.assertEqual(c.snapshot, before)
+        self.editor.validate_start.assert_not_called()
+        self.process(SetupRequest(self.layout, True))
+
+    def test_timed_out_start_reports_pending_only_when_claimed(self):
+        c = self.console
+        handler = SetupHandler.__new__(SetupHandler)
+        handler.server = Mock(console=c, controls="http://localhost/")
+        handler.allowed = Mock(return_value=True)
+        handler.headers = Mock()
+        handler.headers.get_content_type.return_value = "application/json"
+        body = json.dumps(DEFAULTS).encode()
+        handler.headers.get.return_value = str(len(body))
+        handler.rfile = Mock()
+        handler.rfile.read.return_value = body
+        handler.send = Mock()
+        handler.path = "/start"
+        with patch("scripts.omx_console.wait"):
+            handler.do_POST()
+        handler.send.assert_called_once_with(408)
+        c.process_setup(c.pending.get_nowait())
+        self.assertFalse(c.busy)
+
+        # Let the graphics thread claim the next Start before the HTTP wait expires.
+        claimed, finish = threading.Event(), threading.Event()
+        def validate(layout):
+            claimed.set()
+            self.assertTrue(finish.wait(3))
+        self.editor.validate_start.side_effect = validate
+        worker = threading.Thread(target=lambda: c.process_setup(c.pending.get(timeout=2)))
+        worker.start()
+        rev = c.revision
+        try:
+            with patch("scripts.omx_console.wait", side_effect=lambda *a, **kw: claimed.wait(2)):
+                handler.do_POST()
+            status, payload = handler.send.call_args.args
+            self.assertEqual(status, 202)
+            handler.path = json.loads(payload)["pending"]
+            handler.do_GET()
+            handler.send.assert_called_with(202, payload)
+            self.assertFalse(c.request_setup(SetupRequest(self.layout, True)))
+        finally:
+            finish.set()
+            worker.join(3)
+        handler.do_GET()
+        handler.send.assert_called_with(200, json.dumps({"controls": handler.server.controls}).encode())
+        handler.do_GET()
+        self.assertEqual(c.revision, rev + 1)
+        self.editor.validate_start.assert_called_once()
+        handler.path += "unknown"
+        handler.do_GET()
+        handler.send.assert_called_with(404)
 
     def test_routes_and_origins_are_separate(self):
         def check(handler, cases):

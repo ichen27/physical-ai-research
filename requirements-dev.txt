@@ -2,7 +2,9 @@
 # MuJoCo is used by tests that compile the vendor's model of the arm and run the
 # trained policy on it; ONNX Runtime loads the exported policy.
 mujoco==3.3.7
-numpy
-onnxruntime
+# NumPy 2.5 requires Python 3.12. Keep the 3.11 test environment installable.
+numpy==2.4.6 ; python_version < '3.12'
+numpy==2.5.5 ; python_version >= '3.12'
+onnxruntime==1.32.0
 # The ball detector for the arm's camera reads and searches pictures with OpenCV.
-opencv-python-headless
+opencv-python-headless==5.1.0.95
