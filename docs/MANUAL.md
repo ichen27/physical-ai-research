@@ -22,6 +22,7 @@ Launch the optional setup listener alongside the wrist simulator with `python sc
 2. Choose **High** (the default, 250 mm) for a wider view of the ball or **Pickup** for the previous 185 mm pose. **Vertical** straightens the arm above the shoulder. [**Past vertical**](media/position-past-vertical.png) carries it another 25° behind the shoulder. Both upright poses point the wrist camera away from the desk.
 3. Use **Position** to set the grip centre in millimetres relative to the base. Near full extension the solver keeps the requested height and adjusts reach and tilt. **Joints** lets you set all five arm angles and the finger opening directly. The preview flags starting poses that intersect the desk, ball or arm and prevents starting there. Adjust the ball's distance and offset separately. L and R mean left and right looking forward from behind the base.
 4. Check the wrist preview. The ball may leave the frame at some settings. Selecting **Start trial** replaces the single shared trial and opens the wrist-only page in the same tab. **Reset** there restores the chosen pose and ball. **New position** discards both and returns to a randomized standard trial.
+   A request still waiting in the queue after eight seconds expires without changing the trial. If the simulator has begun the handoff, the editor waits for that same start to finish.
 5. Only then let a desktop operator use the controls. Limit it to the wrist tab. The setup server renders an independent draft and has no live trial feed. The control server cannot return a third-person view. Returning to setup creates a new draft. The app cannot restrict access to other programs on the computer.
 
 The manual simulator uses the [ROBOTIS OMX-F follower specification](https://docs.robotis.com/docs/systems/omx/specifications/hardware/#follower-specification) for each joint. Base travel is −270° to +360°, shoulder and elbow each −120° to +90°, wrist bend ±100°, wrist roll ±270° and finger opening 0° to 100°. Joint combinations are still subject to collisions. The lab and hardware runner retain their separate limits. Check calibration and cabling on any actual arm.
@@ -110,7 +111,7 @@ The server keeps one shared scene and up to 30 finished trials in memory. Downlo
 
 ## Prerequisites
 
-- Python 3.11 or newer. The core library needs no third-party packages; the tests, the MuJoCo check and the camera code need the ones in `requirements-dev.txt`, which `ci/run.sh` installs.
+- Python 3.11 or newer. The core library needs no third-party packages; the tests, the MuJoCo check and the camera code need the ones in `requirements-dev.txt`, which `ci/run.sh` installs with the tested versions in `ci/constraints.txt`. Regenerate the constraints with the command at the top of that file when changing dependencies. The editor tests use Node.js 18 or newer.
 - For training: a Linux machine with an NVIDIA RTX GPU and [Isaac Lab](https://isaac-sim.github.io/IsaacLab/) 3.0 installed. Isaac Sim does not run on macOS.
 - For the real arm: a ROBOTIS OMX follower arm and its USB controller. For the wrist camera: a USB camera fixed to the gripper looking along it, and `ffmpeg`. The camera steps are written for macOS.
 
